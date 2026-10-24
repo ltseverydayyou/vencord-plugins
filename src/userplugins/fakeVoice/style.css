@@ -1,0 +1,44 @@
+.vc-fakevoice-quick {
+    margin: 5px 8px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border-subtle, rgba(255,255,255,.08));
+    border-bottom: 1px solid var(--border-subtle, rgba(255,255,255,.08));
+}
+
+.vc-fakevoice-row {
+    width: 100%;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 9px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-normal);
+    text-align: left;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.vc-fakevoice-row:hover,
+.vc-fakevoice-row:focus-visible {
+    background: var(--background-modifier-hover, rgba(255,255,255,.08));
+    outline: none;
+}
+
+.vc-fakevoice-state {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.vc-fakevoice-status {
+    padding: 6px 9px 2px;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.vc-fakevoice-on .vc-fakevoice-state {
+    color: var(--text-positive);
+}
