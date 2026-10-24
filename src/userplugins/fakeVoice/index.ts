@@ -389,7 +389,7 @@ function stopQuick() {
 export default definePlugin({
     name: "FakeVoice",
     description: "Show fake mute or deafen icons to other users on your next voice-state update. Your local audio buttons stay unchanged.",
-    authors: [{ name: "Vyperia", id: 0n }],
+    authors: [{ name: "Vyperia", id: 641335879381680129n }],
     settings,
 
     start() {
