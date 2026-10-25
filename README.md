@@ -2,6 +2,19 @@
 
 Custom Vencord plugins by **[Vyperia (@ltseverydayyou)](https://gitlab.com/ltseverydayyou)**.
 
+## QuestRunner
+
+Adds an **Auto Quests** toggle inside Discord's Quests page.
+
+- Accept a quest normally, then turn **Auto Quests** on to run your unfinished quests one at a time.
+- Shows the current quest and progress beside the toggle.
+- Turn it off at any time to stop. It starts off whenever Discord loads.
+- Supports video, desktop game, stream, and activity quests.
+- Stream quests still need you to stream a window in a voice channel with at least one other person.
+- Claim rewards yourself after a quest finishes.
+
+Install [the QuestRunner directory](src/userplugins/questRunner) in `src/userplugins/questRunner` in your Vencord source checkout, rebuild, and enable **QuestRunner** in Vencord's Plugins settings.
+
 ## FakeVoice
 
 Show muted or deafened icons to other users without toggling your local microphone or headphones.

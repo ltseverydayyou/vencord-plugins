@@ -1,0 +1,80 @@
+.vc-quest-runner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    margin-left: auto;
+    padding: 0 10px;
+    font-family: var(--font-primary);
+}
+
+.vc-quest-runner-toggle {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--border-subtle, #ffffff1a);
+    border-radius: 6px;
+    background: var(--background-mod-subtle, #ffffff0f);
+    color: var(--text-default, var(--text-normal));
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 120ms ease, border-color 120ms ease;
+}
+
+.vc-quest-runner-toggle:hover {
+    background: var(--background-mod-normal, #ffffff1a);
+}
+
+.vc-quest-runner-toggle:focus-visible {
+    outline: 2px solid var(--focus-primary, #5865f2);
+    outline-offset: 2px;
+}
+
+.vc-quest-runner-toggle[aria-checked="true"] {
+    border-color: var(--status-positive, #43b581);
+}
+
+.vc-quest-runner-toggle:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.vc-quest-runner-state {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.vc-quest-runner-toggle[aria-checked="true"] .vc-quest-runner-state {
+    color: var(--status-positive, #43b581);
+}
+
+.vc-quest-runner-status {
+    max-width: min(420px, 28vw);
+    overflow: hidden;
+    color: var(--text-muted);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (width <= 1000px) {
+    .vc-quest-runner {
+        gap: 6px;
+        padding: 0 6px;
+    }
+
+    .vc-quest-runner-status {
+        max-width: 130px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vc-quest-runner-toggle {
+        transition: none;
+    }
+}
