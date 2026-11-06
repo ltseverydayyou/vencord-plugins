@@ -37,3 +37,11 @@ This is a **Vencord source plugin**, not a BetterDiscord plugin or a file you ca
 The plugin modifies Discord's internal voice-state handling. Future Discord or Vencord updates may require changes. Status visibility should be checked with another user; it does not itself control local audio.
 
 **Author:** Vyperia ([GitLab: @ltseverydayyou](https://gitlab.com/ltseverydayyou))
+
+## BulkMessageDeleter
+
+Delete your own Discord messages from a selected channel or DM using a trash icon in the channel topbar. The panel includes channel detection, adjustable deletion intervals, rate-limit handling, progress tracking, a stop control, a maximum-deletion setting and an optional exact-period filter.
+
+Install [the BulkMessageDeleter directory](src/userplugins/bulkMessageDeleter) under `src/userplugins/bulkMessageDeleter` in your Vencord source checkout, rebuild, then enable **BulkMessageDeleter** in Vencord's Plugins settings. Messages are never deleted automatically, and each run requires confirmation. Deletions are permanent.
+
+The [local Vencord updater](https://gitlab.com/ltseverydayyou/vencord-updater) pulls this plugin automatically along with FakeVoice and QuestRunner. The original Tampermonkey userscript is maintained separately in the `userscripts` project.
