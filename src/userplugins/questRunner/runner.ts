@@ -39,12 +39,19 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
     });
 }
 
-function config(quest: any) {
-    return quest.config.taskConfig ?? quest.config.taskConfigV2;
+function taskList(quest: any) {
+    return (quest.config?.taskConfig ?? quest.config?.taskConfigV2)?.tasks;
 }
 
-function value(quest: any, task: Task) {
-    return Number(quest?.userStatus?.progress?.[task]?.value ?? quest?.userStatus?.streamProgressSeconds ?? 0);
+function value(status: any, task: Task, legacy = false) {
+    const progress = status?.progress?.[task]?.value;
+    const done = Number((legacy ? status?.streamProgressSeconds ?? progress : progress) ?? 0);
+    return Number.isFinite(done) ? Math.max(0, done) : 0;
+}
+
+function checkQuest(quest: any, signal: AbortSignal) {
+    check(signal);
+    if (new Date(quest.config.expiresAt).getTime() <= Date.now()) throw new Error("This quest has expired.");
 }
 
 function patch(obj: any, key: string, hook: (...args: any[]) => any) {
@@ -116,11 +123,12 @@ export class Runner {
         const store = this.store("QuestsStore");
         const items = store.quests;
         if (!items?.values) throw new Error("The quest list is not ready. Reopen Quests and try again.");
-        const queue = [...items.values()].filter(quest =>
+        const eligible = (quest: any) =>
             quest.userStatus?.enrolledAt &&
             !quest.userStatus?.completedAt &&
-            new Date(quest.config.expiresAt).getTime() > Date.now() &&
-            tasks.some(task => config(quest)?.tasks?.[task])
+            new Date(quest.config?.expiresAt).getTime() > Date.now();
+        const queue = [...items.values()].filter(quest =>
+            eligible(quest) && tasks.some(task => taskList(quest)?.[task] != null)
         );
         this.update({ total: queue.length });
         if (!queue.length) {
@@ -133,18 +141,20 @@ export class Runner {
             check(signal);
             const item = queue.pop();
             const quest = store.getQuest(item.id) ?? item;
-            if (quest.userStatus?.completedAt) continue;
-            if (new Date(quest.config.expiresAt).getTime() <= Date.now()) continue;
-            const task = tasks.find(key => config(quest)?.tasks?.[key])!;
-            const data = config(quest).tasks[task];
+            if (!eligible(quest)) continue;
+            const list = taskList(quest);
+            const task = tasks.find(key => list?.[key] != null);
+            if (!task) continue;
+            const data = list[task];
             const target = Number(data.target);
             if (!Number.isFinite(target) || target <= 0) {
                 failed++;
                 continue;
             }
+            const legacy = quest.config.configVersion === 1 && (task === "PLAY_ON_DESKTOP" || task === "STREAM_ON_DESKTOP");
             this.update({
                 name: quest.config.messages?.questName ?? quest.config.application?.name ?? "Quest",
-                info: "Working...", value: Math.min(target, value(quest, task)), target
+                info: "Working...", value: Math.min(target, value(quest.userStatus, task, legacy)), target
             });
             try {
                 if (task === "WATCH_VIDEO" || task === "WATCH_VIDEO_ON_MOBILE") {
@@ -179,24 +189,24 @@ export class Runner {
 
     private async video(quest: any, task: Task, signal: AbortSignal) {
         const { api } = this.deps;
-        let done = value(quest, task);
+        const speed = 7;
+        let done = value(quest.userStatus, task);
         let complete = false;
         this.update({ info: "Video quest" });
         while (done < this.view.target) {
-            const step = Math.min(7, this.view.target - done);
-            await pause(step * 1000, signal);
-            check(signal);
-            if (new Date(quest.config.expiresAt).getTime() <= Date.now()) throw new Error("This quest has expired.");
-            const stamp = Math.min(this.view.target, done + step + Math.random());
+            const remaining = Math.min(speed, this.view.target - done);
+            await pause(remaining * 1000, signal);
+            checkQuest(quest, signal);
+            const stamp = Math.min(this.view.target, done + speed + Math.random());
             const res = await api.post({ url: `/quests/${quest.id}/video-progress`, body: { timestamp: stamp } });
             check(signal);
             complete = res.body?.completed_at != null;
-            done = Math.min(this.view.target, done + step);
+            done = Math.min(this.view.target, done + speed);
             this.progress(done);
             if (complete) break;
         }
         if (!complete) {
-            check(signal);
+            checkQuest(quest, signal);
             const res = await api.post({ url: `/quests/${quest.id}/video-progress`, body: { timestamp: this.view.target } });
             check(signal);
             complete = res.body?.completed_at != null || !!this.store("QuestsStore").getQuest(quest.id)?.userStatus?.completedAt;
@@ -207,31 +217,34 @@ export class Runner {
 
     private async activity(quest: any, signal: AbortSignal) {
         const selected = this.deps.store("SelectedChannelStore")?.getVoiceChannelId?.();
-        const channels = this.store("ChannelStore");
-        const guilds = this.store("GuildChannelStore").getAllGuilds?.() ?? {};
-        const guild: any = Object.values(guilds).find((entry: any) => entry?.VOCAL?.length);
-        const chan = selected ?? channels.getSortedPrivateChannels?.()[0]?.id ?? guild?.VOCAL?.[0]?.channel?.id;
+        let chan = selected ?? this.deps.store("ChannelStore")?.getSortedPrivateChannels?.()?.[0]?.id;
+        if (!chan) {
+            const guilds = this.deps.store("GuildChannelStore")?.getAllGuilds?.() ?? {};
+            const guild: any = Object.values(guilds).find((entry: any) => entry?.VOCAL?.[0]?.channel?.id);
+            chan = guild?.VOCAL[0].channel.id;
+        }
         if (!chan) throw new Error("Open a DM or join a voice channel, then try again.");
         const key = `call:${chan}:1`;
         this.update({ info: "Activity quest" });
         while (true) {
-            check(signal);
-            if (new Date(quest.config.expiresAt).getTime() <= Date.now()) throw new Error("This quest has expired.");
+            checkQuest(quest, signal);
             const res = await this.deps.api.post({
                 url: `/quests/${quest.id}/heartbeat`, body: { stream_key: key, terminal: false }
             });
             check(signal);
             const done = Number(res.body?.progress?.PLAY_ACTIVITY?.value);
-            if (!Number.isFinite(done)) throw new Error("Discord returned no activity progress.");
-            this.progress(done);
-            if (done >= this.view.target || res.body?.completed_at) {
+            const complete = res.body?.completed_at != null;
+            if (!complete && !Number.isFinite(done)) throw new Error("Discord returned no activity progress.");
+            this.progress(complete ? this.view.target : done);
+            await pause(20000, signal);
+            if (complete || done >= this.view.target) {
+                checkQuest(quest, signal);
                 await this.deps.api.post({
                     url: `/quests/${quest.id}/heartbeat`, body: { stream_key: key, terminal: true }
                 });
                 check(signal);
                 break;
             }
-            await pause(20000, signal);
         }
     }
 
@@ -251,42 +264,71 @@ export class Runner {
         return items;
     }
 
-    private beat(quest: any, task: Task, signal: AbortSignal) {
+    private beat(quest: any, task: Task, signal: AbortSignal, start?: () => unknown) {
         check(signal);
+        const flux = this.deps.flux;
+        const quests = this.store("QuestsStore");
+        const event = "QUESTS_SEND_HEARTBEAT_SUCCESS";
+        const legacy = quest.config.configVersion === 1;
+        const expires = new Date(quest.config.expiresAt).getTime();
         return new Promise<void>((resolve, reject) => {
-            const flux = this.deps.flux;
-            const finish = (error?: Error) => {
+            let settled = false;
+            let timer: ReturnType<typeof setTimeout>;
+            const finish = (error?: unknown) => {
+                if (settled) return;
+                settled = true;
                 clearTimeout(timer);
                 signal.removeEventListener("abort", stop);
-                flux.unsubscribe("QUESTS_SEND_HEARTBEAT_SUCCESS", onBeat);
-                if (error) reject(error);
-                else resolve();
+                try { flux.unsubscribe(event, onBeat); } catch (err) { console.error("[QuestRunner] Cleanup", err); }
+                if (error === undefined) resolve();
+                else reject(error);
             };
             const stop = () => finish(new DOMException("Stopped", "AbortError"));
             const onBeat = (data: any) => {
-                const id = data.questId ?? data.quest_id ?? data.quest?.id ?? data.userStatus?.questId ?? data.userStatus?.quest_id;
-                if (id != null && String(id) !== String(quest.id)) return;
-                const live = this.store("QuestsStore").getQuest(quest.id);
-                const status = id != null ? data.userStatus ?? live?.userStatus : live?.userStatus;
-                const done = value({ userStatus: status }, task);
-                this.progress(done);
-                if (done >= this.view.target || status?.completedAt) finish();
+                if (settled || signal.aborted) return;
+                try {
+                    const status = data?.userStatus;
+                    const id = data?.questId ?? data?.quest_id ?? data?.quest?.id ?? status?.questId ?? status?.quest_id;
+                    if (id != null && String(id) !== String(quest.id)) return;
+                    const live = quests.getQuest(quest.id)?.userStatus;
+                    const matches = status?.progress?.[task]?.value != null || (legacy && status?.streamProgressSeconds != null);
+                    const current = id != null || matches ? status : undefined;
+                    const done = Math.max(value(live, task, legacy), value(current, task, legacy));
+                    const complete = live?.completedAt || current?.completedAt;
+                    this.progress(complete ? this.view.target : done);
+                    if (complete || done >= this.view.target) finish();
+                } catch (error) {
+                    finish(error ?? new Error("Could not read quest progress."));
+                }
             };
-            const left = new Date(quest.config.expiresAt).getTime() - Date.now();
-            const timer = setTimeout(() => finish(new Error("This quest has expired.")), Math.min(Math.max(1, left), 2147483647));
+            const expire = () => {
+                const left = expires - Date.now();
+                if (left > 0) timer = setTimeout(expire, Math.min(left, 2147483647));
+                else finish(new Error("This quest has expired."));
+            };
             signal.addEventListener("abort", stop, { once: true });
-            flux.subscribe("QUESTS_SEND_HEARTBEAT_SUCCESS", onBeat);
+            try {
+                flux.subscribe(event, onBeat);
+                if (!settled) expire();
+            } catch (error) {
+                finish(error);
+            }
+            if (start && !settled) {
+                void Promise.resolve().then(() => {
+                    check(signal);
+                    return start();
+                }).catch(error => finish(error ?? new Error("Could not start this quest.")));
+            }
         });
     }
 
     private async game(quest: any, appId: string, signal: AbortSignal) {
         const res = await this.deps.api.get({ url: `/applications/public?application_ids=${appId}` });
-        check(signal);
+        checkQuest(quest, signal);
         const app = res.body?.[0];
         if (!app?.name) throw new Error("Discord returned no application details.");
         const store = this.store("RunningGameStore");
         const oldGames = store.getRunningGames;
-        const oldPid = store.getGameForPID;
         const real = oldGames.call(store);
         const pid = Math.floor(Math.random() * 30000) + 1000;
         const exe = app.executables?.find((item: any) => item.os === "win32")?.name?.replace(">", "") ?? app.name.replace(/[\/\\:*?"<>|]/g, "");
@@ -296,28 +338,24 @@ export class Runner {
             hidden: false, isLauncher: false, id: appId, name: app.name,
             pid, pidPath: [pid], processName: app.name, start: Date.now()
         };
+        const games = [fake];
         const clean = this.scope(signal);
         const restore = () => {
             const games = oldGames.call(store);
-            this.deps.flux.dispatch({ type: "RUNNING_GAMES_CHANGE", removed: [fake], added: games, games });
+            void Promise.resolve(this.deps.flux.dispatch({ type: "RUNNING_GAMES_CHANGE", removed: [fake], added: games, games }))
+                .catch(error => console.error("[QuestRunner] Cleanup", error));
         };
         clean.push(restore);
-        clean.push(patch(store, "getRunningGames", () => [fake]));
-        clean.push(patch(store, "getGameForPID", (id: number) => id === pid ? fake : oldPid.call(store, id)));
+        clean.push(patch(store, "getRunningGames", () => games));
+        clean.push(patch(store, "getGameForPID", (id: number) => id === pid ? fake : undefined));
         this.update({ info: "Playing " + app.name });
-        const wait = this.beat(quest, "PLAY_ON_DESKTOP", signal);
-        try {
-            this.deps.flux.dispatch({ type: "RUNNING_GAMES_CHANGE", removed: real, added: [fake], games: [fake] });
-        } catch (error) {
-            this.ctrl?.abort();
-            await wait.catch(() => {});
-            throw error;
-        }
-        await wait;
+        await this.beat(quest, "PLAY_ON_DESKTOP", signal, () =>
+            this.deps.flux.dispatch({ type: "RUNNING_GAMES_CHANGE", removed: real, added: games, games })
+        );
     }
 
     private async stream(quest: any, appId: string, signal: AbortSignal) {
-        check(signal);
+        checkQuest(quest, signal);
         const store = this.store("ApplicationStreamingStore");
         const pid = Math.floor(Math.random() * 30000) + 1000;
         const clean = this.scope(signal);

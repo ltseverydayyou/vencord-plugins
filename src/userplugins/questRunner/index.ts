@@ -1,9 +1,22 @@
 import definePlugin from "@utils/types";
-import { findByProps, findStore } from "@webpack";
-import { FluxDispatcher, RestAPI } from "@webpack/common";
+import { filters, find } from "@webpack";
+import { ApplicationStreamingStore, ChannelStore, FluxDispatcher, GuildChannelStore, RestAPI, RunningGameStore, SelectedChannelStore } from "@webpack/common";
 
 import { Runner } from "./runner";
 import "./style.css";
+
+function findByMethods(...props: string[]) {
+    return find(filters.byProps(...props), { isIndirect: true });
+}
+
+const stores: Record<string, () => unknown> = {
+    QuestsStore: () => findByMethods("getQuest", "quests"),
+    RunningGameStore: () => RunningGameStore ?? findByMethods("getRunningGames", "getGameForPID"),
+    ApplicationStreamingStore: () => ApplicationStreamingStore ?? findByMethods("getStreamerActiveStreamMetadata"),
+    ChannelStore: () => ChannelStore ?? findByMethods("getAllThreadsForParent", "getSortedPrivateChannels"),
+    GuildChannelStore: () => GuildChannelStore ?? findByMethods("getSFWDefaultChannel", "getAllGuilds"),
+    SelectedChannelStore: () => SelectedChannelStore
+};
 
 let runner: Runner | null = null;
 let watch: MutationObserver | null = null;
@@ -101,7 +114,7 @@ export default definePlugin({
         runner = new Runner({
             api: RestAPI,
             flux: FluxDispatcher,
-            store: name => name === "QuestsStore" ? findByProps("getQuest", "getQuestConfig") : findStore(name),
+            store: name => stores[name]?.(),
             desktop: () => typeof DiscordNative !== "undefined",
             changed: update
         });
