@@ -44,4 +44,4 @@ Delete your own Discord messages from a selected channel or DM using a trash ico
 
 Install [the BulkMessageDeleter directory](src/userplugins/bulkMessageDeleter) under `src/userplugins/bulkMessageDeleter` in your Vencord source checkout, rebuild, then enable **BulkMessageDeleter** in Vencord's Plugins settings. Messages are never deleted automatically, and each run requires confirmation. Deletions are permanent.
 
-The [local Vencord updater](https://gitlab.com/ltseverydayyou/vencord-updater) pulls this plugin automatically along with FakeVoice and QuestRunner. The original Tampermonkey userscript is maintained separately in the `userscripts` project.
+The [local Vencord updater](https://github.com/ltseverydayyou/vencord-updater) pulls this plugin automatically along with FakeVoice and QuestRunner. The original Tampermonkey userscript is maintained separately in the `userscripts` project.
