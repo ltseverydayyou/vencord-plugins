@@ -1,6 +1,6 @@
 # Vencord Plugins
 
-Custom Vencord plugins by **[Vyperia (@ltseverydayyou)](https://gitlab.com/ltseverydayyou)**.
+Custom Vencord plugins by **[Vyperia (@ltseverydayyou)](https://github.com/ltseverydayyou)**.
 
 ## QuestRunner
 
@@ -36,7 +36,7 @@ This is a **Vencord source plugin**, not a BetterDiscord plugin or a file you ca
 
 The plugin modifies Discord's internal voice-state handling. Future Discord or Vencord updates may require changes. Status visibility should be checked with another user; it does not itself control local audio.
 
-**Author:** Vyperia ([GitLab: @ltseverydayyou](https://gitlab.com/ltseverydayyou))
+**Author:** Vyperia ([GitLab: @ltseverydayyou](https://github.com/ltseverydayyou))
 
 ## BulkMessageDeleter
 
